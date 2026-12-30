@@ -1,0 +1,21 @@
+<section id="saliency" style="background:#0F1729; padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#E8ECF4;">FAM Saliency Visualization</h2>
+<div style="margin-top:32px;">
+<img src="/_blob/7fd4c4f02f7db64a87b5ce1da3f03100" alt="Saliency overlay grid: original faces on top, FAM heatmaps overlaid below" style="width:1664px; height:500px; object-fit:contain; border-radius:12px;">
+</div>
+<div style="display:flex; gap:32px; margin-top:32px;">
+<div class="card" style="flex:1;">
+<h3>What the FAM learns</h3>
+<p style="line-height:1.6;">Without mask supervision (λ_mask = 0), the FAM produces broad attention over facial regions — a soft spatial prior, not sharp forgery boundaries.</p>
+</div>
+<div class="card" style="flex:1; background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.2);">
+<h3 style="color:#F59E0B;">Impact on fusion</h3>
+<p style="line-height:1.6;">The saliency map biases cross-attention toward face-relevant areas. This yields +0.25% AUC over the no-FAM variant — modest but consistent.</p>
+</div>
+<div class="card" style="flex:1; background:rgba(34,197,94,0.08); border-color:rgba(34,197,94,0.2);">
+<h3 style="color:#22C55E;">Potential improvement</h3>
+<p style="line-height:1.6;">Training with ground-truth forgery masks would likely sharpen the saliency and amplify the fusion benefit.</p>
+</div>
+</div>
+<aside>Show the saliency overlays. Explain that without mask supervision, the FAM learns a broad face prior. Mention that mask supervision is a clear future improvement.</aside>
+</section>

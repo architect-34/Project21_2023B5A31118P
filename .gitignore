@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Data and model checkpoints (large files)
+runs_ffpp/
+data/
+*.pt
+*.pth
+*.mmap
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+
+# Report duplicate figures (originals in figures_ffpp/)
+report/figures/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+
+# Secrets
+kaggle.json
+.env
+credentials*

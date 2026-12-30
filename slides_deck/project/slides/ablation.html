@@ -1,0 +1,24 @@
+<section id="ablation" style="background:#0F1729; padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#E8ECF4;">Ablation Study — 7 Configurations</h2>
+<table class="results-table" style="margin-top:40px; width:100%; font-size:24px;">
+<tr><th>Configuration</th><th>Spatial</th><th>Freq</th><th>FAM</th><th>AUC</th><th>95% CI</th></tr>
+<tr style="background:rgba(34,197,94,0.08);"><td><b style="color:#22C55E;">Full (FGSF-Net)</b></td><td>✓</td><td>✓</td><td>✓</td><td><b>0.9788</b></td><td>[0.9749, 0.9829]</td></tr>
+<tr><td>No FAM</td><td>✓</td><td>✓</td><td>—</td><td>0.9763</td><td>[0.9714, 0.9816]</td></tr>
+<tr><td>Spatial only</td><td>✓</td><td>—</td><td>—</td><td>0.9721</td><td>[0.9674, 0.9770]</td></tr>
+<tr style="background:rgba(239,68,68,0.04);"><td style="color:#EF4444;">Freq H+L</td><td>—</td><td>✓</td><td>—</td><td style="color:#EF4444;">0.6189</td><td>[0.6000, 0.6390]</td></tr>
+<tr style="background:rgba(239,68,68,0.04);"><td style="color:#EF4444;">Freq High</td><td>—</td><td>✓</td><td>—</td><td style="color:#EF4444;">0.6167</td><td>[0.5979, 0.6367]</td></tr>
+<tr style="background:rgba(239,68,68,0.04);"><td style="color:#EF4444;">Freq Low</td><td>—</td><td>✓</td><td>—</td><td style="color:#EF4444;">0.5586</td><td>[0.5448, 0.5731]</td></tr>
+<tr style="background:rgba(239,68,68,0.04);"><td style="color:#EF4444;">Freq S1-High</td><td>—</td><td>✓</td><td>—</td><td style="color:#EF4444;">0.6120</td><td>[0.5936, 0.6313]</td></tr>
+</table>
+<div style="display:flex; gap:32px; margin-top:40px;">
+<div class="card" style="flex:1; background:rgba(34,197,94,0.08); border-color:rgba(34,197,94,0.2);">
+<h3 style="color:#22C55E;">Spatial dominates</h3>
+<p>Swin-T alone: AUC 0.9721. Adding frequency: +0.004. Adding FAM: +0.007 total.</p>
+</div>
+<div class="card" style="flex:1; background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.2);">
+<h3 style="color:#EF4444;">Frequency alone fails</h3>
+<p>All freq-only models AUC ≤ 0.62. Lightweight CNN on wavelets can't match a pretrained Swin-T for C23.</p>
+</div>
+</div>
+<aside>Key insight: spatial features carry almost all the signal for C23. Frequency adds a small but consistent boost. FAM-guided fusion gives the best result. Frequency alone is near chance.</aside>
+</section>

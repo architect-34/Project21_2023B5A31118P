@@ -1,0 +1,32 @@
+<section id="dataset" style="background:#0F1729; padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#E8ECF4;">Experimental Setup</h2>
+<div class="two-col" style="margin-top:40px;">
+<div>
+<h3 style="font-size:36px; color:#3B82F6; margin-bottom:24px;">FaceForensics++ (C23)</h3>
+<table class="results-table" style="width:100%;">
+<tr><th style="width:40%;">Split</th><th>Frames</th><th>Real</th><th>Fake</th></tr>
+<tr><td>Train</td><td>36,782</td><td>50%</td><td>50%</td></tr>
+<tr><td>Validation</td><td>20,319</td><td>~20%</td><td>~80%</td></tr>
+<tr><td>Test</td><td>19,561</td><td>~20%</td><td>~80%</td></tr>
+</table>
+<p style="font-size:24px; color:#8B9CC0; margin-top:24px;">4 manipulation methods: Deepfakes, Face2Face, FaceSwap, NeuralTextures</p>
+</div>
+<div>
+<h3 style="font-size:36px; color:#F59E0B; margin-bottom:24px;">Training Details</h3>
+<div class="step" style="margin-bottom:16px;">
+<h3 style="font-size:24px;">Hardware</h3>
+<p>RTX 5050 Laptop GPU · 8 GB VRAM · Blackwell sm_120</p>
+</div>
+<div class="step" style="margin-bottom:16px; border-left-color:#F59E0B;">
+<h3 style="font-size:24px; color:#F59E0B;">Optimization</h3>
+<p>AdamW · LR 10⁻³ (heads) / 10⁻⁵ (backbones) · bf16 · grad checkpointing · effective batch 32</p>
+</div>
+<div class="step" style="border-left-color:#22C55E;">
+<h3 style="font-size:24px; color:#22C55E;">Evaluation</h3>
+<p>Youden's J threshold on val set · AUC primary metric · 95% bootstrap CI (2,000 resamples)</p>
+</div>
+</div>
+</div>
+<p class="footer">Budget: 529.9 / 600 GPU-minutes used (88.3%)</p>
+<aside>Mention the dataset source (Kaggle pre-extracted crops), the 720/140/140 video split, and the strict GPU budget constraint.</aside>
+</section>

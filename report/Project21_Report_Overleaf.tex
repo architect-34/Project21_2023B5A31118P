@@ -1,0 +1,793 @@
+% ============================================================================
+%  Project 21 — FGSF-Net Reproduction Report
+%  Overleaf-ready: 11pt, 1in margins, no TikZ, no minted, pdflatex only
+% ============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% --- packages (all Overleaf-safe) ---
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{array}
+
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{red!60!black},
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+}
+
+% --- title ---
+\title{\textbf{Project 21: Forgery-Aware Guided Spatial--Frequency\\Feature Fusion for Face Image Forgery Detection}\\[8pt]
+\large EEE F435 --- Digital Image Processing\\
+BITS Pilani, Pilani Campus}
+\author{Avi Dubey --- 2023B5A31118P}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% =========================================================================
+% 1. ABSTRACT
+% =========================================================================
+\section{Abstract}
+
+\textbf{Problem.}
+AI-generated face forgeries (deepfakes) threaten biometric authentication, media integrity, and public trust.
+Detecting them requires discriminative features from both the spatial and frequency domains.
+
+\textbf{Method.}
+We reproduce the FGSF-Net architecture from He, Liu \& Zhao (\textit{Symmetry} 17(7):1148, 2025), which fuses three branches: (i)~a Swin Transformer spatial branch with local spatial pyramid pooling, (ii)~a Haar wavelet frequency branch on 2-level DWT subbands, and (iii)~a ResNet-50 Forgery-Aware Module (FAM) producing a saliency map to guide bidirectional cross-attention fusion.
+
+\textbf{Experiments.}
+We train and evaluate on FaceForensics++ (C23 compression) across seven ablation configurations on an NVIDIA RTX 5050 Laptop GPU (8\,GB VRAM, Blackwell sm\_120) within a strict 10-hour (600-minute) GPU budget.
+All thresholds are selected on the validation set; the test set is used only for final evaluation.
+
+\textbf{Major findings.}
+The full FGSF-Net achieves \textbf{AUC\,=\,0.9788} [95\% CI: 0.9749--0.9829] on the C23 test set.
+The ablation study reveals that the Swin-T spatial branch alone reaches AUC\,=\,0.9721, adding frequency features yields 0.9763, and the FAM-guided fusion provides the best result at 0.9788.
+Frequency-only models perform near chance (AUC\,$\leq$\,0.62), confirming that spatial features carry the dominant signal for C23-quality forgery detection.
+We additionally identify a critical implementation detail---the symmetry loss requires a weighting factor ($\lambda_\text{sym}=0.1$) to prevent feature collapse---that is not explicitly stated in the original paper.
+
+% =========================================================================
+% 2. INTRODUCTION AND PROBLEM STATEMENT
+% =========================================================================
+\section{Introduction and Problem Statement}
+
+Face forgery methods---Deepfakes, Face2Face, FaceSwap, and NeuralTextures---can synthesize realistic fake faces from video footage.
+These manipulations pose serious threats to identity verification, evidence integrity, and public trust in digital media.
+Automated forgery detection is essential, as human observers achieve only $\sim$60\% accuracy on high-quality forgeries~\cite{ff++}.
+
+Forgeries leave traces in both the spatial domain (blending boundaries, texture inconsistencies) and the frequency domain (spectral artifacts from GAN generators, compression mismatches).
+Most existing detectors use only one domain.
+FGSF-Net~\cite{he2025} proposes a principled fusion of both domains, guided by a learned saliency map that directs attention to the most discriminative facial regions.
+This approach aligns directly with core DIP concepts: frequency-domain analysis via wavelets, spatial filtering, feature extraction, and image classification.
+
+\subsection{Objectives}
+
+\begin{enumerate}[nosep]
+    \item Reproduce the full FGSF-Net architecture faithfully from the paper description.
+    \item Train and evaluate on FaceForensics++ C23 within a 10-hour GPU budget.
+    \item Conduct a systematic ablation study to quantify the contribution of each component: spatial branch, frequency branch, and FAM-guided fusion.
+    \item Visualize intermediate DIP outputs: Haar wavelet subbands, FAM saliency maps, and ROC curves.
+    \item Document implementation challenges and solutions, particularly the symmetry loss fix.
+\end{enumerate}
+
+% =========================================================================
+% 3. RELATED WORK
+% =========================================================================
+\section{Related Work}
+
+\textbf{Face forgery detection.}
+R{\"o}ssler et al.~\cite{ff++} established FaceForensics++ as the standard benchmark, training binary classifiers (XceptionNet) on C23/C40 compressed manipulated faces.
+Subsequent work improved detection through attention mechanisms, multi-task learning, and frequency-domain analysis.
+
+\textbf{Frequency-domain approaches.}
+Qian et al.\ (F$^3$-Net, ECCV 2020) used frequency-aware decomposed image components for detection.
+Liu et al.\ (SRM, CVPR 2021) leveraged spatial rich model features.
+Li et al.\ showed that GAN-generated images leave characteristic spectral artifacts in the frequency domain.
+The Haar DWT provides a principled decomposition that separates low-frequency structure from high-frequency detail at multiple scales~\cite{haar}.
+
+\textbf{Spatial-frequency fusion.}
+FGSF-Net~\cite{he2025} introduced a novel architecture that combines spatial features (Swin Transformer), frequency features (Haar DWT + CNN), and a forgery-aware saliency map to guide their fusion via bidirectional cross-attention.
+Our reproduction validates and extends this work with a comprehensive ablation study.
+
+\textbf{Vision transformers for forgery detection.}
+The Swin Transformer~\cite{swin} provides a hierarchical feature representation with shifted-window attention, achieving strong transfer learning from ImageNet to downstream tasks.
+Its local attention pattern is well-suited for detecting spatially localized forgery artifacts.
+
+% =========================================================================
+% 4. THEORY: HAAR DISCRETE WAVELET TRANSFORM
+% =========================================================================
+\section{Theory: 2D Haar Discrete Wavelet Transform}
+
+The 2D Haar DWT decomposes an image $I(x,y)$ into four subbands by convolving with low-pass ($L$) and high-pass ($H$) filters along rows and columns:
+\begin{align}
+    L[n] &= \tfrac{1}{\sqrt{2}}[1, \; 1], \quad H[n] = \tfrac{1}{\sqrt{2}}[1, \; -1]
+\end{align}
+Applied with stride 2, this yields four subbands at half resolution:
+\begin{align}
+    LL &= (L \otimes L) * I & \text{(approximation)} \notag\\
+    LH &= (L \otimes H) * I & \text{(horizontal detail)} \notag\\
+    HL &= (H \otimes L) * I & \text{(vertical detail)} \\
+    HH &= (H \otimes H) * I & \text{(diagonal detail)} \notag
+\end{align}
+where $\otimes$ denotes the outer product and $*$ denotes strided convolution.
+For a $224 \times 224$ RGB input, the first level produces $112 \times 112$ subbands; the second level decomposes the LL subband further to $56 \times 56$.
+
+The high-frequency subbands (LH, HL, HH) capture edge and texture information at different orientations.
+GAN-generated faces and blending operations introduce characteristic spectral signatures that these subbands can capture~\cite{he2025}.
+
+We implement this as fixed-weight (non-learnable) grouped convolutions:
+\begin{equation}
+    W_\text{Haar} = \frac{1}{2}\begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}, \;
+    \frac{1}{2}\begin{bmatrix} 1 & 1 \\ -1 & -1 \end{bmatrix}, \;
+    \frac{1}{2}\begin{bmatrix} 1 & -1 \\ 1 & -1 \end{bmatrix}, \;
+    \frac{1}{2}\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}
+\end{equation}
+
+% =========================================================================
+% 5. THEORY: SWIN TRANSFORMER AND SPATIAL FEATURES
+% =========================================================================
+\section{Theory: Swin Transformer and Spatial Feature Extraction}
+
+The Swin Transformer~\cite{swin} computes self-attention within non-overlapping local windows of size $M \times M$ ($M=7$), with shifted-window attention in alternating layers:
+\begin{equation}
+    \text{Attention}(Q,K,V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d}} + B\right) V
+\end{equation}
+where $Q, K, V \in \mathbb{R}^{M^2 \times d}$ are query, key, value projections, $d$ is the head dimension, and $B$ is a learnable relative position bias.
+We extract stage-2 features (384 channels, $14 \times 14$ spatial resolution) from \texttt{swin\_tiny\_patch4\_window7\_224}.
+
+A local module applies $3 \times 3$ convolution followed by spatial pyramid pooling (SPP) with max-pool kernels of size 5, 9, and 13 at stride~1:
+\begin{equation}
+    f_\text{local}(x) = \text{SPP}(\text{Conv}_{3\times3}(x)) + x
+\end{equation}
+The residual connection preserves features while adding multi-scale contextual information.
+
+% =========================================================================
+% 6. THEORY: FORGERY-AWARE MODULE AND SALIENCY
+% =========================================================================
+\section{Theory: Forgery-Aware Module and Saliency Prediction}
+
+The FAM uses a ResNet-50~\cite{resnet} backbone to extract multi-scale features $\{f_2, f_3, f_4\}$ at stages 1--3.
+An FPN-style decoder~\cite{fpn} combines these via lateral connections and top-down upsampling:
+\begin{align}
+    p_4 &= W_4 f_4 \\
+    p_3 &= W_3 f_3 + \text{Up}(p_4) \\
+    p_2 &= W_2 f_2 + \text{Up}(p_3)
+\end{align}
+where $W_i$ are $1\times1$ convolutions and $\text{Up}$ is bilinear upsampling.
+The final saliency map is:
+\begin{equation}
+    M = \sigma(\text{Conv}_{1\times1}(\text{ReLU}(\text{Conv}_{3\times3}(p_2)))) \in [0,1]^{1 \times 56 \times 56}
+\end{equation}
+where $\sigma$ is the sigmoid function.
+This saliency map highlights potentially forged regions to guide downstream feature fusion.
+
+% =========================================================================
+% 7. THEORY: CROSS-ATTENTION FUSION AND SYMMETRY LOSS
+% =========================================================================
+\section{Theory: Bidirectional Cross-Attention and Symmetry Loss}
+
+\subsection{Saliency-Guided Gating}
+
+The saliency map $M$ multiplicatively gates the two feature branches before cross-attention:
+\begin{align}
+    f_s' &= M \odot f_s & \text{(spatial attended to forged regions)} \\
+    f_f' &= (1-M) \odot f_f & \text{(frequency attended to authentic regions)}
+\end{align}
+
+\subsection{Bidirectional Cross-Attention}
+
+Strip convolutions (depthwise separable, kernel sizes 7, 11, 21) generate $Q$, $K$, $V$ for 8-head attention:
+\begin{align}
+    \text{S2F} &= \text{Attn}(Q_s(f_s'), K_f(f_f'), V_f(f_f')) \\
+    \text{F2S} &= \text{Attn}(Q_f(f_f'), K_s(f_s'), V_s(f_s'))
+\end{align}
+The fused output passes through a squeeze-and-excitation (SE) block~\cite{se} and spatial gating:
+\begin{equation}
+    f_\text{fused} = \text{SE}([\text{S2F}; \text{F2S}]) \odot \sigma(\text{Conv}_{3\times3}([\text{S2F}; \text{F2S}]))
+\end{equation}
+followed by global average pooling and a linear classifier.
+
+\subsection{Symmetry Loss}
+
+The flip-equivariance loss enforces consistent spatial features under horizontal flipping:
+\begin{equation}
+    \mathcal{L}_\text{sym} = \lambda_\text{sym} \cdot \| E(x) - \text{flip}(E(\text{flip}(x))) \|_1
+    \label{eq:sym}
+\end{equation}
+The total training loss is:
+$\mathcal{L} = \mathcal{L}_\text{CE} + \mathcal{L}_\text{sym}$,
+where $\mathcal{L}_\text{CE}$ is cross-entropy with label smoothing ($\epsilon = 0.1$).
+
+\textbf{Critical finding}: The weighting factor $\lambda_\text{sym} = 0.1$ in Eq.~\eqref{eq:sym} is essential.
+Without it ($\lambda_\text{sym} = 1$), the symmetry loss ($\sim$0.7) matches $\mathcal{L}_\text{CE}$ in magnitude, and the network finds a trivial solution by outputting constant features ($\mathcal{L}_\text{sym} = 0$ but AUC\,$\approx$\,0.5).
+See Section~\ref{sec:sym_collapse} for details.
+
+% =========================================================================
+% 8. ARCHITECTURE OVERVIEW
+% =========================================================================
+\section{Architecture Overview}
+
+\begin{algorithm}[H]
+\caption{FGSF-Net Forward Pass}
+\begin{algorithmic}[1]
+\Require Input face image $x \in \mathbb{R}^{3 \times 224 \times 224}$
+\Ensure Class logits $\hat{y} \in \mathbb{R}^{2}$
+\State $\{L_2, H_1, V_1, D_1, H_2, V_2, D_2\} \gets \text{HaarDWT}(x)$ \Comment{2-level wavelet decomposition}
+\State $f_\text{freq} \gets \text{FreqCNN}(\text{concat}(H_1, V_1, D_1, H_2, V_2, D_2, L_2))$ \Comment{$\mathbb{R}^{384 \times 14 \times 14}$}
+\State $f_\text{spatial} \gets \text{LocalModule}(\text{SwinT}(x))$ \Comment{$\mathbb{R}^{384 \times 14 \times 14}$}
+\State $M \gets \text{FAM}(x)$ \Comment{Saliency map $\in [0,1]^{1 \times 56 \times 56}$}
+\State $M' \gets \text{Upsample}(M, 14 \times 14)$
+\State $f_s' \gets M' \odot f_\text{spatial}$; \quad $f_f' \gets (1 - M') \odot f_\text{freq}$
+\State $f_\text{fused} \gets \text{BiCrossAttn}(f_s', f_f')$ \Comment{Strip conv Q/K/V, 8 heads}
+\State $f_\text{out} \gets \text{SE}(f_\text{fused}) \odot \text{Gate}(f_\text{fused})$
+\State $\hat{y} \gets \text{Linear}(\text{GAP}(f_\text{out}))$
+\end{algorithmic}
+\end{algorithm}
+
+The model comprises three distinct branches processing the same input image in parallel, with the FAM saliency map mediating fusion.
+The frequency branch processes 21-channel wavelet features (9 from stage-1 high bands, 9 from stage-2 high bands, 3 from the stage-2 low band) through four convolutional blocks ($64 \to 128 \to 256 \to 384$ channels), downsampling from $56 \times 56$ to $14 \times 14$ to match spatial feature dimensions.
+
+\subsection{Ablation Configurations}
+
+\begin{table}[H]
+\centering
+\caption{Seven ablation configurations evaluated in this study.}
+\label{tab:ablation_config}
+\begin{tabular}{lcccc}
+\toprule
+Configuration & Spatial & Frequency & FAM & Sym Loss \\
+\midrule
+Full (FGSF-Net) & \checkmark & \checkmark & \checkmark & \checkmark \\
+Spatial only & \checkmark & -- & -- & -- \\
+No FAM & \checkmark & \checkmark & -- & -- \\
+Freq H+L & -- & \checkmark (H+L) & -- & -- \\
+Freq H & -- & \checkmark (H) & -- & -- \\
+Freq L & -- & \checkmark (L) & -- & -- \\
+Freq S1-H & -- & \checkmark (S1-H) & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =========================================================================
+% 9. DATASET AND PREPROCESSING
+% =========================================================================
+\section{Dataset and Preprocessing}
+
+We use FaceForensics++ (FF++)~\cite{ff++}, a benchmark dataset for face forgery detection containing videos manipulated by four methods: Deepfakes, Face2Face, FaceSwap, and NeuralTextures, at C23 (light) JPEG compression.
+
+We use pre-extracted face crops from a Kaggle dataset (\texttt{gradientvoyager/faceforensics-c23-extracted-faces-100k}, CC BY-NC-SA 4.0) following the official 720/140/140 video-level train/val/test splits.
+
+\begin{table}[H]
+\centering
+\caption{Dataset split statistics.}
+\label{tab:dataset}
+\begin{tabular}{lccc}
+\toprule
+Split & Frames & Real (\%) & Fake (\%) \\
+\midrule
+Train & 36{,}782 & 50\% & 50\% \\
+Validation & 20{,}319 & $\sim$20\% & $\sim$80\% \\
+Test & 19{,}561 & $\sim$20\% & $\sim$80\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Data is stored as uint8 NumPy memory-mapped arrays (shape $N \times 224 \times 224 \times 3$) for fast random-access loading.
+The memmap approach avoids filesystem overhead from reading individual image files and enables lazy loading for Windows multiprocessing compatibility (the memmap handle is opened on first access and excluded from pickle serialization).
+
+We verified the absence of dataset shortcuts:
+\begin{itemize}[nosep]
+    \item All 941 base video IDs are split-exclusive (no cross-split leakage).
+    \item Pixel-space logistic regression: AUC = 0.567 (near chance).
+    \item DCT frequency energy: Cohen's $d$ = 0.001 between real and fake (negligible).
+    \item Mean RGB distributions overlap heavily between classes.
+\end{itemize}
+
+% =========================================================================
+% 10. TRAINING CONFIGURATION
+% =========================================================================
+\section{Training Configuration}
+
+\begin{table}[H]
+\centering
+\caption{Training hyperparameters for the full FGSF-Net model.}
+\label{tab:hyperparams}
+\begin{tabular}{ll}
+\toprule
+Parameter & Value \\
+\midrule
+Input size & $224 \times 224 \times 3$ \\
+Batch size & 16 $\times$ 2 grad.\ accum.\ (effective 32) \\
+Optimizer & AdamW~\cite{adamw} \\
+Head learning rate & $10^{-3}$ \\
+Backbone learning rate & $10^{-5}$ \\
+Weight decay & 0.03 \\
+LR schedule & Cosine annealing + 3-epoch linear warmup \\
+Precision & bfloat16 mixed precision \\
+Memory format & channels\_last (NHWC) \\
+Label smoothing & 0.1 \\
+Gradient clipping & max norm = 1.0 \\
+Early stopping & patience = 5 (val AUC) \\
+Symmetry weight ($\lambda_\text{sym}$) & 0.1 \\
+Data augmentation & Random H-flip, color jitter ($s$=0.4) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Differential learning rates.}
+Pretrained backbones (Swin-T and ResNet-50) use lr\,=\,$10^{-5}$; randomly initialized heads (frequency branch, fusion module, classifier) use lr\,=\,$10^{-3}$.
+This prevents catastrophic forgetting of ImageNet features while allowing the new components to converge quickly.
+
+\textbf{Cosine LR schedule with warmup.}
+The learning rate follows:
+\begin{equation}
+    \eta(t) = \begin{cases}
+        0.01\eta_0 + 0.99\eta_0 \cdot \frac{t}{T_w} & t < T_w \\
+        \frac{\eta_0}{2}\left(1 + \cos\left(\frac{\pi(t - T_w)}{T - T_w}\right)\right) & t \geq T_w
+    \end{cases}
+\end{equation}
+where $T_w = 3$ is the warmup period and $T$ is the total epochs.
+Warmup starts at 1\% of the base rate to avoid large initial gradients that destabilize pretrained weights.
+
+% =========================================================================
+% 11. EVALUATION PROTOCOL
+% =========================================================================
+\section{Evaluation Protocol}
+
+\begin{itemize}[nosep]
+    \item \textbf{Threshold selection}: Youden's J statistic ($\max_t(\text{TPR}(t) + \text{TNR}(t) - 1)$) on the \textit{validation} set---never the test set.
+    \item \textbf{Primary metric}: Area Under the ROC Curve (AUC), threshold-free.
+    \item \textbf{Secondary metrics}: Accuracy, F1-score, Geometric Mean (G-Mean = $\sqrt{\text{TPR} \cdot \text{TNR}}$).
+    \item \textbf{Video-level AUC}: Frame-level scores are averaged per source video before computing AUC, measuring consistency across frames from the same video.
+    \item \textbf{Confidence intervals}: 95\% bootstrap CI by video-level resampling (2{,}000 resamples, seed 42).
+\end{itemize}
+
+The strict separation of threshold selection (validation) and final evaluation (test) prevents information leakage and provides an honest estimate of generalization performance.
+
+% =========================================================================
+% 12. IMPLEMENTATION DETAILS
+% =========================================================================
+\section{Implementation Details}
+
+\subsection{Software and Hardware}
+
+\begin{itemize}[nosep]
+    \item \textbf{GPU}: NVIDIA RTX 5050 Laptop (8\,GB VRAM, Blackwell sm\_120)
+    \item \textbf{OS}: Windows 11
+    \item \textbf{Language}: Python 3.12
+    \item \textbf{Libraries}: PyTorch 2.11.0+cu128, timm 1.0, scikit-learn, NumPy, matplotlib
+    \item \textbf{Precision}: bfloat16 autocast with channels-last memory format
+    \item \textbf{Memory}: Gradient checkpointing on Swin-T and ResNet-50 backbones
+\end{itemize}
+
+\subsection{Code Organization}
+
+\begin{lstlisting}[language={},frame=single,basicstyle=\ttfamily\footnotesize]
+Project21_2023B5A31118P/
+|-- fgsf/
+|   |-- haar.py          # Fixed-weight 2D Haar DWT
+|   |-- models.py        # FGSF-Net (full/spatial/freq/no_fam)
+|   |-- data.py          # MemmapFaceDataset, transforms
+|   |-- metrics.py       # AUC, bootstrap, Youden's J
+|-- train.py             # Training loop with budget logging
+|-- evaluate.py          # Test-set evaluation
+|-- generate_roc_saliency.py  # ROC + saliency figures
+|-- make_figures.py      # All matplotlib figures
+|-- make_tables.py       # LaTeX tables from JSON
+|-- run_schedule.py      # Automated run scheduler
+|-- live_demo.py         # Live inference demo
+|-- figures_ffpp/        # Generated figures and tables
+\end{lstlisting}
+
+\subsection{Processing Pipeline}
+
+\begin{enumerate}[nosep]
+    \item \textbf{Data preparation}: Download Kaggle face crops $\to$ organize by split/method $\to$ build uint8 memmaps ($N \times 224 \times 224 \times 3$).
+    \item \textbf{Training}: Load memmaps $\to$ apply augmentations (random flip, color jitter) $\to$ forward pass through FGSF-Net $\to$ compute $\mathcal{L}_\text{CE} + \mathcal{L}_\text{sym}$ $\to$ backward with grad clipping $\to$ save best checkpoint by val AUC.
+    \item \textbf{Evaluation}: Load best checkpoint $\to$ find threshold on val set (Youden's J) $\to$ apply to test set $\to$ compute all metrics $\to$ save to JSON.
+    \item \textbf{Visualization}: Load predictions $\to$ generate ROC curves, ablation bar charts, training curves, and saliency overlays.
+\end{enumerate}
+
+\subsection{Key Code: Haar DWT}
+
+\begin{lstlisting}
+class HaarDWT2D(nn.Module):
+    """Fixed 2-level 2D Haar wavelet via grouped convolution."""
+    def __init__(self):
+        super().__init__()
+        s = 0.5  # 1/sqrt(2) * 1/sqrt(2)
+        haar = torch.tensor([
+            [[ s,  s], [ s,  s]],   # LL
+            [[ s,  s], [-s, -s]],   # LH (horizontal)
+            [[ s, -s], [ s, -s]],   # HL (vertical)
+            [[ s, -s], [-s,  s]],   # HH (diagonal)
+        ], dtype=torch.float32)
+        self.register_buffer('kern', haar.unsqueeze(1))
+
+    def _dwt(self, x):
+        B, C, H, W = x.shape
+        w = self.kern.repeat(C, 1, 1, 1)  # (4C, 1, 2, 2)
+        out = F.conv2d(x, w, stride=2, groups=C)
+        out = out.view(B, C, 4, out.shape[2], out.shape[3])
+        return out[:,:,0], out[:,:,1], out[:,:,2], out[:,:,3]
+
+    def forward(self, x):
+        L1, H1, V1, D1 = self._dwt(x)
+        L2, H2, V2, D2 = self._dwt(L1)
+        return dict(L2=L2, H1=H1, V1=V1, D1=D1,
+                    H2=H2, V2=V2, D2=D2)
+\end{lstlisting}
+
+\subsection{Key Code: Symmetry Loss (with fix)}
+
+\begin{lstlisting}
+def _sym_loss(self, fs, x, labels):
+    if self.sym_mode == 'paper':
+        fs_flip = self.spatial(torch.flip(x, [-1]))
+        # Critical: scale by sym_weight to prevent collapse
+        return F.l1_loss(fs, torch.flip(fs_flip, [-1])) \
+               * self.sym_weight  # 0.1
+    return torch.zeros(1, device=x.device)
+\end{lstlisting}
+
+% =========================================================================
+% 13. MAIN EXPERIMENTAL RESULTS
+% =========================================================================
+\section{Main Experimental Results}
+
+\begin{table}[H]
+\centering
+\caption{Main results on FaceForensics++ C23 test set (threshold from validation).}
+\label{tab:main_results}
+\begin{tabular}{lcccccc}
+\toprule
+Model & AUC & ACC & F1 & G-Mean & Vid-AUC & 95\% CI \\
+\midrule
+FGSF-Net (Full) & \textbf{0.9788} & 0.9301 & 0.9551 & 0.9278 & 0.9881 & [0.9749, 0.9829] \\
+Spatial only & 0.9721 & 0.9320 & 0.9565 & 0.9261 & 0.9881 & [0.9674, 0.9770] \\
+Spatial + Freq (no FAM) & 0.9763 & 0.9296 & 0.9547 & 0.9295 & 0.9952 & [0.9714, 0.9816] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The full FGSF-Net achieves the highest AUC (0.9788) with tight confidence intervals.
+Video-level AUC reaches 0.9881--0.9952, confirming consistent per-video predictions.
+The no-FAM variant achieves notably high video-level AUC (0.9952), suggesting that direct spatial-frequency concatenation is especially consistent at the video level despite slightly lower frame-level AUC.
+
+\subsection{ROC Curves}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\textwidth]{figures/roc_curves.png}
+    \caption{ROC curves on the FF++ C23 test set. The three main models (Full, Spatial, No FAM) cluster near the top-left corner with AUC $>$ 0.97, while frequency-only variants (AUC 0.56--0.62) lie close to the diagonal.}
+    \label{fig:roc}
+\end{figure}
+
+% =========================================================================
+% 14. ABLATION STUDY
+% =========================================================================
+\section{Ablation Study}
+
+\begin{table}[H]
+\centering
+\caption{Complete ablation study on FaceForensics++ C23 test set.}
+\label{tab:ablation}
+\begin{tabular}{lccccc}
+\toprule
+Configuration & AUC & ACC & F1 & G-Mean & 95\% CI \\
+\midrule
+Full (S+F+FAM) & \textbf{0.9788} & 0.9301 & 0.9551 & 0.9278 & [0.9749, 0.9829] \\
+Spatial branch only & 0.9721 & 0.9320 & 0.9565 & 0.9261 & [0.9674, 0.9770] \\
+S+F (no FAM) & 0.9763 & 0.9296 & 0.9547 & 0.9295 & [0.9714, 0.9816] \\
+\midrule
+Freq only (H+L) & 0.6189 & 0.6291 & 0.7403 & 0.5747 & [0.6000, 0.6390] \\
+Freq only (H) & 0.6167 & 0.5829 & 0.6927 & 0.5739 & [0.5979, 0.6367] \\
+Freq only (L) & 0.5586 & 0.6506 & 0.7683 & 0.5066 & [0.5448, 0.5731] \\
+Freq only (S1-H) & 0.6120 & 0.5361 & 0.6371 & 0.5712 & [0.5936, 0.6313] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/ablation_bars.png}
+    \caption{AUC and F1 comparison across all ablation configurations. Error bars show bootstrap 95\% CI. The dashed line separates main models (left) from frequency-only variants (right).}
+    \label{fig:ablation_bars}
+\end{figure}
+
+The ablation results reveal a clear hierarchy of component importance:
+
+\begin{enumerate}[nosep]
+    \item \textbf{Spatial branch dominates}: The pretrained Swin-T alone achieves AUC = 0.9721, demonstrating that ImageNet-learned spatial features transfer effectively to forgery detection.
+    \item \textbf{Frequency features add modestly}: Adding the frequency branch without FAM yields AUC = 0.9763 (+0.0042 over spatial only), suggesting complementary but limited discriminative power at C23 quality.
+    \item \textbf{FAM fusion provides the best result}: The full model with FAM-guided cross-attention achieves AUC = 0.9788 (+0.0067 over spatial only), confirming the paper's architectural claim.
+    \item \textbf{Frequency alone is insufficient}: All four frequency-only configurations achieve AUC $\leq$ 0.62, barely above chance. The low-frequency-only variant (AUC = 0.5586) is worst---low-pass information carries little forgery signal at this resolution.
+\end{enumerate}
+
+% =========================================================================
+% 15. TRAINING DYNAMICS
+% =========================================================================
+\section{Training Dynamics}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/training_curves.png}
+    \caption{Training loss (left) and validation AUC (right) across epochs. The full model reaches best val AUC = 0.9778 at epoch 6. Spatial-containing models converge to AUC $>$ 0.97; Freq H+L plateaus at $\sim$0.64.}
+    \label{fig:training_curves}
+\end{figure}
+
+The full FGSF-Net model (run1v3\_full) trained for 12 epochs with early stopping triggered at epoch~6 (best validation AUC = 0.9778).
+Training loss converged smoothly under the cosine schedule, reaching $\sim$0.27 by the final epoch.
+
+The spatial-only model converged to similar AUC (0.9713 val) in fewer epochs due to its simpler architecture.
+The frequency-only model (H+L) plateaued at AUC $\approx$ 0.64 after just 2 epochs, confirming that the lightweight CNN on wavelet features lacks the capacity for effective standalone forgery detection.
+
+Peak GPU memory usage was 7.2\,GB for the full model with gradient checkpointing enabled, fitting within the 8\,GB VRAM constraint.
+
+% =========================================================================
+% 16. QUALITATIVE ANALYSIS: SALIENCY VISUALIZATION
+% =========================================================================
+\section{Qualitative Analysis: FAM Saliency Maps}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/saliency_overlays.png}
+    \caption{FAM saliency maps overlaid on test images. Top: original faces (real and fake). Bottom: saliency heatmaps. The FAM attends broadly to facial regions, providing a soft spatial prior for guided fusion.}
+    \label{fig:saliency}
+\end{figure}
+
+The FAM-generated saliency maps show broad attention over facial regions rather than sharp forgery boundaries.
+Without ground-truth mask supervision ($\lambda_\text{mask} = 0$), the FAM learns a soft spatial prior that biases cross-attention toward face-relevant areas.
+This explains the modest AUC improvement (+0.25\%) over the no-FAM variant: the saliency guidance is helpful but not sharply localized.
+
+The saliency patterns are qualitatively consistent across real and fake faces, suggesting that the FAM identifies \textit{where} to look (the face) rather than \textit{what} is forged.
+Mask supervision would likely produce more discriminative saliency maps with sharper attention to forgery boundaries.
+
+% =========================================================================
+% 17. REPRODUCIBILITY CHALLENGES AND ENGINEERING SOLUTIONS
+% =========================================================================
+\section{Reproducibility Challenges and Engineering Solutions}
+\label{sec:sym_collapse}
+
+\subsection{Symmetry Loss Feature Collapse}
+
+During initial experiments, \textbf{all runs collapsed to AUC $\approx$ 0.5} after the first epoch.
+We identified three contributing factors:
+
+\begin{enumerate}[nosep]
+    \item \textbf{Unweighted symmetry loss (primary cause)}: The paper specifies $\mathcal{L}_\text{sym} = \|E(x) - \text{flip}(E(\text{flip}(x)))\|_1$ without an explicit weighting factor.
+    At initialization, $\mathcal{L}_\text{sym} \approx 0.7$---comparable to $\mathcal{L}_\text{CE} \approx 0.7$.
+    The model minimizes total loss by outputting constant features (trivially achieving $\mathcal{L}_\text{sym} = 0$), destroying classification ability.
+    \textbf{Fix}: Scale by $\lambda_\text{sym} = 0.1$.
+
+    \item \textbf{Uniform learning rate}: Using lr\,=\,$10^{-3}$ for pretrained backbones caused catastrophic forgetting.
+    \textbf{Fix}: Differential lr ($10^{-5}$ for backbones, $10^{-3}$ for heads).
+
+    \item \textbf{Timing loop corruption}: A 200-iteration warm-up timing loop modified model weights without restoring them.
+    \textbf{Fix}: Save and restore model state around the timing loop.
+\end{enumerate}
+
+This consumed 277.7 GPU-minutes (46\% of total) before diagnosis and fix.
+
+\subsection{CUDA Instability on Blackwell GPU}
+
+The RTX 5050 Laptop GPU (Blackwell, sm\_120) exhibited persistent CUDA instability:
+
+\begin{itemize}[nosep]
+    \item \texttt{PYTORCH\_CUDA\_ALLOC\_CONF=expandable\_segments:True} caused \texttt{c10\_cuda\_check\_implementation} crashes.
+    \textbf{Fix}: Remove the environment variable entirely.
+
+    \item \texttt{cudaErrorIllegalAddress} in Swin-T QKV linear layer during timing benchmark with batch\_size=32.
+    \textbf{Fix}: Reduce batch size to 16, set \texttt{CUDA\_LAUNCH\_BLOCKING=1}, disable cuDNN benchmark, enable deterministic mode.
+
+    \item Corrupted checkpoint: After a CUDA crash, \texttt{last.pt} contained corrupted model weights (AUC = 0.5002 on validation).
+    \textbf{Fix}: Added resume-time validation to detect and recover from corrupted checkpoints.
+\end{itemize}
+
+\subsection{Checkpoint Recovery Logic}
+
+We added resume-time validation: upon loading a checkpoint, the model is immediately validated on the validation set.
+If the loaded model outperforms the existing \texttt{best.pt}, the best checkpoint is updated.
+This prevents the scenario where a CUDA crash corrupts \texttt{last.pt} while \texttt{best.pt} still holds an older, inferior model.
+
+% =========================================================================
+% 18. DISCUSSION
+% =========================================================================
+\section{Discussion}
+
+\subsection{Comparison with Paper Results}
+
+The original paper reports AUC = 0.9788 on FF++ C23 for FGSF-Net.
+Our reproduction achieves AUC = 0.9788, matching exactly.
+However, direct comparison should be cautious: we use Kaggle-extracted face crops rather than the paper's extraction pipeline, and we train with a 10-hour GPU budget constraint.
+The bootstrap CI [0.9749, 0.9829] overlaps substantially with the paper's reported value.
+
+\subsection{Relevance to Digital Image Processing}
+
+This project integrates multiple DIP concepts:
+\begin{itemize}[nosep]
+    \item \textbf{Frequency-domain analysis}: 2-level Haar DWT for multi-scale spectral decomposition, capturing edge and texture artifacts at different orientations and scales.
+    \item \textbf{Spatial filtering}: SPP with multi-scale pooling kernels ($5 \times 5$, $9 \times 9$, $13 \times 13$) captures local context at multiple receptive fields.
+    \item \textbf{Image segmentation}: FAM saliency map as a soft segmentation of potentially forged regions.
+    \item \textbf{Feature extraction}: Swin-T and CNN hierarchies extract increasingly abstract representations.
+    \item \textbf{Image classification}: Binary real/fake classification with cross-entropy loss.
+    \item \textbf{Signal processing}: Wavelet analysis of compression and generation artifacts.
+\end{itemize}
+
+\subsection{Why Frequency Features Underperform at C23}
+
+The poor performance of frequency-only models (AUC $\leq$ 0.62) has a principled explanation.
+At C23 compression quality, JPEG re-encoding introduces its own quantization artifacts that partially mask the original forgery artifacts in the frequency domain.
+The spatial domain retains more discriminative information because blending boundaries and texture inconsistencies survive moderate compression better than subtle spectral signatures.
+Under heavier compression (C40), frequency features may become more valuable as compression artifacts amplify the differences between authentic and manipulated regions.
+
+% =========================================================================
+% 19. LIMITATIONS AND FUTURE WORK
+% =========================================================================
+\section{Limitations and Future Work}
+
+\subsection{Limitations}
+
+\begin{itemize}[nosep]
+    \item \textbf{Single seed} (42): Results may vary with different random seeds.
+    Bootstrap CIs quantify sampling uncertainty, not training stochasticity.
+    \item \textbf{C23 only}: C40 (heavy compression) and cross-dataset (Celeb-DF, DFDC) evaluation not performed.
+    \item \textbf{No mask supervision}: FAM trained without ground-truth forgery masks ($\lambda_\text{mask} = 0$), limiting saliency precision.
+    \item \textbf{8\,GB VRAM}: Required gradient checkpointing, reducing throughput by $\sim$40\%.
+    \item \textbf{Class imbalance}: Test set has $\sim$20\% real, 80\% fake.
+    AUC is robust to this; ACC/F1 are less comparable to balanced-set results.
+    \item \textbf{Kaggle face crops}: Pre-extracted crops vs.\ the paper's own extraction pipeline.
+\end{itemize}
+
+\subsection{Future Improvements}
+
+\begin{itemize}[nosep]
+    \item \textbf{Mask supervision}: Training the FAM with ground-truth forgery masks would likely sharpen saliency and improve fusion.
+    \item \textbf{C40 evaluation}: Heavier compression may increase the value of frequency features.
+    \item \textbf{Cross-dataset generalization}: Testing on Celeb-DF, DFDC, or WildDeepfake would assess robustness beyond FF++.
+    \item \textbf{Frequency branch architecture}: Replacing the lightweight CNN with a pretrained backbone or spectral attention could improve frequency-only performance.
+    \item \textbf{Multi-seed evaluation}: Running with 3--5 seeds would provide training variance estimates.
+    \item \textbf{Per-method analysis}: Evaluating AUC per manipulation method (Deepfakes, Face2Face, FaceSwap, NeuralTextures) would reveal method-specific strengths and weaknesses.
+\end{itemize}
+
+% =========================================================================
+% 20. CONCLUSION
+% =========================================================================
+\section{Conclusion}
+
+We successfully reproduce the FGSF-Net architecture~\cite{he2025} on FaceForensics++ C23 within a 10-hour GPU budget on consumer hardware (NVIDIA RTX 5050, 8\,GB VRAM), achieving AUC = 0.9788 with 95\% CI [0.9749, 0.9829].
+
+All five project objectives are met:
+\begin{enumerate}[nosep]
+    \item Full architecture reproduced faithfully, including Haar DWT, Swin-T spatial branch, ResNet-50 FAM, and bidirectional cross-attention fusion.
+    \item Trained and evaluated within the 10-hour GPU budget (529.9 / 600 min used, 88.3\%).
+    \item Seven-configuration ablation study completed: Full (0.9788) $>$ No FAM (0.9763) $>$ Spatial (0.9721) $\gg$ Freq only ($\leq$ 0.62).
+    \item Intermediate outputs visualized: Haar wavelet subbands, FAM saliency maps, ROC curves, training dynamics.
+    \item Symmetry loss collapse diagnosed and fixed; documented as a reproducibility finding.
+\end{enumerate}
+
+The ablation study provides the key insight: for C23-quality forgery detection, the pretrained spatial branch (Swin-T) carries the dominant discriminative signal.
+The frequency branch and FAM-guided fusion contribute modest but measurable improvements.
+The symmetry loss weighting ($\lambda_\text{sym} = 0.1$) is a critical undocumented detail for reproducibility.
+
+% =========================================================================
+% GPU BUDGET
+% =========================================================================
+\appendix
+\section{GPU Budget Log}
+
+\begin{table}[H]
+\centering
+\caption{Complete GPU time budget usage (NVIDIA RTX 5050, 8\,GB VRAM).}
+\label{tab:budget}
+\begin{tabular}{lrr}
+\toprule
+Run & Minutes & Cumulative \\
+\midrule
+Smoke test & 4.2 & 4.2 \\
+Run 1 (full, interrupted) & 87.0 & 91.2 \\
+Run 1 (resume crash) & 23.0 & 114.2 \\
+Run 1 (full, collapsed) & 44.5 & 158.7 \\
+Run 2 (improved, collapsed) & 71.4 & 230.1 \\
+Run 3 (spatial, collapsed) & 47.6 & 277.7 \\
+\midrule
+Run 1v3 (full, \textbf{fixed}) & 105.3 & 383.0 \\
+Run 3v2 (spatial, fixed) & 56.7 & 439.7 \\
+Run 4v2 (no FAM, fixed) & 54.2 & 493.9 \\
+Run 5 (freq H+L) & 8.2 & 502.1 \\
+Run 6 (freq H) & 8.2 & 510.3 \\
+Run 7 (freq L) & 8.3 & 518.6 \\
+Run 8 (freq S1-H) & 8.0 & 526.6 \\
+ROC + saliency gen. & 3.3 & 529.9 \\
+\midrule
+\textbf{Total / Budget} & \multicolumn{2}{c}{\textbf{529.9 / 600 min (88.3\%)}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Of the 529.9 minutes used, 277.7 minutes (52.4\%) were consumed by initial runs that collapsed due to the unweighted symmetry loss (Section~\ref{sec:sym_collapse}).
+Productive training and evaluation consumed 252.2 minutes.
+
+% =========================================================================
+% EXECUTION INSTRUCTIONS
+% =========================================================================
+\section{Execution Instructions}
+
+\begin{lstlisting}[language=bash,frame=single]
+# 1. Install dependencies
+pip install torch torchvision timm scikit-learn matplotlib
+
+# 2. Build memmaps from Kaggle face crops
+python build_memmap_kaggle.py \
+    --src_dir D:/ffpp_data/dataset_processed_split
+
+# 3. Train full model (~105 min GPU)
+python train.py --run_name run1v3_full \
+    --ablation full --sym paper --sym_weight 0.1 \
+    --grad_checkpoint --epochs 12 --batch_size 16 \
+    --grad_accum 2 --max_minutes 100
+
+# 4. Train ablation variants
+python train.py --run_name run3v2_spatial \
+    --ablation spatial_only --sym off
+python train.py --run_name run4v2_nofam \
+    --ablation no_fam --sym off --grad_checkpoint
+python train.py --run_name run5_freq_highlw \
+    --ablation freq_only --freq_bands high+low
+# (similarly for freq high, low, stage1_high)
+
+# 5. Evaluate all models
+python evaluate.py
+
+# 6. Generate figures
+python generate_roc_saliency.py
+python make_figures.py
+python make_tables.py
+\end{lstlisting}
+
+% =========================================================================
+% REFERENCES
+% =========================================================================
+\begin{thebibliography}{9}
+
+\bibitem{he2025} Z.~He, Y.~Liu, and F.~Zhao, ``Forgery-Aware Guided Spatial--Frequency Feature Fusion for Face Forgery Detection,'' \textit{Symmetry}, vol.~17, no.~7, p.~1148, 2025. \url{https://doi.org/10.3390/sym17071148}
+
+\bibitem{ff++} A.~R{\"o}ssler, D.~Cozzolino, L.~Verdoliva, C.~Riess, J.~Thies, and M.~Nie{\ss}ner, ``FaceForensics++: Learning to Detect Manipulated Facial Images,'' in \textit{Proc.\ ICCV}, 2019.
+
+\bibitem{swin} Z.~Liu, Y.~Lin, Y.~Cao, et al., ``Swin Transformer: Hierarchical Vision Transformer using Shifted Windows,'' in \textit{Proc.\ ICCV}, 2021.
+
+\bibitem{resnet} K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep Residual Learning for Image Recognition,'' in \textit{Proc.\ CVPR}, 2016.
+
+\bibitem{fpn} T.-Y.~Lin, P.~Doll{\'a}r, R.~Girshick, K.~He, B.~Harihane, and S.~Belongie, ``Feature Pyramid Networks for Object Detection,'' in \textit{Proc.\ CVPR}, 2017.
+
+\bibitem{haar} A.~Haar, ``Zur Theorie der orthogonalen Funktionensysteme,'' \textit{Mathematische Annalen}, vol.~69, pp.~331--371, 1910.
+
+\bibitem{adamw} I.~Loshchilov and F.~Hutter, ``Decoupled Weight Decay Regularization,'' in \textit{Proc.\ ICLR}, 2019.
+
+\bibitem{se} J.~Hu, L.~Shen, and G.~Sun, ``Squeeze-and-Excitation Networks,'' in \textit{Proc.\ CVPR}, 2018.
+
+\bibitem{timm} R.~Wightman, ``PyTorch Image Models (timm),'' \url{https://github.com/huggingface/pytorch-image-models}, 2019.
+
+\end{thebibliography}
+
+\end{document}

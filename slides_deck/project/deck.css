@@ -1,0 +1,214 @@
+/* FGSF-Net Presentation — DIP Project 21 */
+
+:root {
+  --bg-dark: #0F1729;
+  --bg-mid: #1A2744;
+  --bg-light: #F4F6FA;
+  --text-light: #E8ECF4;
+  --text-muted: #8B9CC0;
+  --text-dark: #1A2744;
+  --accent-blue: #3B82F6;
+  --accent-green: #22C55E;
+  --accent-red: #EF4444;
+  --accent-amber: #F59E0B;
+}
+
+body {
+  font-family: 'Inter', Arial, sans-serif;
+  font-size: 32px;
+  color: var(--text-light);
+}
+
+h1, h2, h3 {
+  font-family: 'Space Grotesk', Arial, sans-serif;
+}
+
+section {
+  padding: 128px;
+}
+
+/* Layout helpers */
+.two-col {
+  display: flex;
+  gap: 64px;
+  align-items: flex-start;
+}
+.two-col > div {
+  flex: 1;
+}
+
+.cards {
+  display: flex;
+  gap: 32px;
+}
+.card {
+  flex: 1;
+  background: rgba(59, 130, 246, 0.08);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 16px;
+  padding: 32px;
+}
+.card h3 {
+  font-size: 36px;
+  color: var(--accent-blue);
+  margin-bottom: 16px;
+}
+.card p {
+  font-size: 28px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Metric boxes */
+.metrics {
+  display: flex;
+  gap: 32px;
+  justify-content: center;
+}
+.metric {
+  text-align: center;
+  padding: 32px 48px;
+  background: rgba(59, 130, 246, 0.1);
+  border-radius: 16px;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}
+.metric .value {
+  font-family: 'Space Grotesk', Arial, sans-serif;
+  font-size: 64px;
+  font-weight: 700;
+  color: var(--accent-blue);
+}
+.metric .label {
+  font-size: 24px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+
+/* Table styling */
+.results-table {
+  font-size: 26px;
+  color: var(--text-light);
+}
+.results-table th {
+  color: var(--accent-blue);
+  font-weight: 600;
+  text-align: left;
+  padding: 12px 16px;
+}
+.results-table td {
+  padding: 10px 16px;
+}
+
+/* Tag/pill */
+.tag {
+  display: inline-block;
+  font-size: 24px;
+  padding: 6px 20px;
+  border-radius: 100px;
+  font-weight: 600;
+}
+.tag-blue {
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--accent-blue);
+}
+.tag-green {
+  background: rgba(34, 197, 94, 0.15);
+  color: var(--accent-green);
+}
+.tag-red {
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--accent-red);
+}
+
+/* Footer */
+.footer {
+  position: absolute;
+  left: 128px;
+  bottom: 64px;
+  font-size: 24px;
+  color: var(--text-muted);
+}
+
+/* Equation block */
+.equation {
+  font-size: 36px;
+  text-align: center;
+  padding: 32px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 12px;
+  margin: 24px 0;
+  color: var(--text-light);
+  font-family: 'Space Grotesk', Arial, sans-serif;
+}
+
+/* Highlight number */
+.highlight-num {
+  font-family: 'Space Grotesk', Arial, sans-serif;
+  font-size: 96px;
+  font-weight: 700;
+  color: var(--accent-green);
+}
+
+/* Step list */
+.steps {
+  display: flex;
+  gap: 24px;
+  align-items: stretch;
+}
+.step {
+  flex: 1;
+  background: rgba(255,255,255,0.04);
+  border-radius: 16px;
+  padding: 28px;
+  border-left: 4px solid var(--accent-blue);
+}
+.step h3 {
+  font-size: 28px;
+  color: var(--accent-blue);
+  margin-bottom: 12px;
+}
+.step p {
+  font-size: 24px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* Image with caption */
+.fig-caption {
+  font-size: 24px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 16px;
+}
+
+/* Cover specific */
+.cover-subtitle {
+  font-size: 36px;
+  color: var(--text-muted);
+  margin-top: 24px;
+}
+.cover-info {
+  font-size: 28px;
+  color: var(--accent-blue);
+  margin-top: 48px;
+}
+
+/* Bullet with icon prefix */
+.point {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+.point-icon {
+  font-size: 32px;
+  color: var(--accent-blue);
+  flex-shrink: 0;
+  width: 40px;
+  text-align: center;
+}
+.point p {
+  font-size: 28px;
+  line-height: 1.5;
+  color: var(--text-light);
+}

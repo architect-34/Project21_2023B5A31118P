@@ -1,0 +1,24 @@
+<section id="live-demo" style="background:linear-gradient(135deg, #0F1729 0%, #0F2918 50%, #0F1729 100%); padding:128px; display:flex; flex-direction:column; justify-content:center; align-items:center;" data-transition="fade">
+<p class="tag tag-green" style="font-size:28px; padding:12px 32px;">Live Demonstration</p>
+<h1 style="font-size:80px; color:#E8ECF4; margin-top:40px; text-align:center;">FGSF-Net in Action</h1>
+<p style="font-size:32px; color:#8B9CC0; margin-top:32px; text-align:center;">Running the trained model on test images in real time</p>
+<div style="display:flex; gap:48px; margin-top:64px;">
+<div class="card" style="text-align:center; padding:40px;">
+<h3>Batch Mode</h3>
+<p style="font-size:24px; font-family:monospace; color:#22C55E; margin-top:12px;">python live_demo.py</p>
+<p>10 samples with arrow key navigation</p>
+</div>
+<div class="card" style="text-align:center; padding:40px; background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.2);">
+<h3 style="color:#F59E0B;">Interactive Mode</h3>
+<p style="font-size:24px; font-family:monospace; color:#22C55E; margin-top:12px;">python live_demo.py --interactive</p>
+<p>Pick category, see real-time prediction</p>
+</div>
+<div class="card" style="text-align:center; padding:40px; background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.2);">
+<h3 style="color:#EF4444;">Single Image</h3>
+<p style="font-size:24px; font-family:monospace; color:#22C55E; margin-top:12px;">python live_demo.py --image X</p>
+<p>Any face image → full pipeline</p>
+</div>
+</div>
+<p style="font-size:28px; color:#8B9CC0; margin-top:48px;">Shows: Original → Haar DWT subbands → FAM saliency overlay → Prediction</p>
+<aside>Switch to the terminal and run the live demo. Use interactive mode to let the audience pick categories. Show at least one real and one fake image.</aside>
+</section>

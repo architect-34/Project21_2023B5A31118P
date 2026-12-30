@@ -1,0 +1,19 @@
+<section id="roc-curves" style="background:#1A2744; padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#E8ECF4;">ROC Curves</h2>
+<div style="display:flex; gap:48px; margin-top:40px; align-items:center;">
+<img src="/_blob/7e479eb3f8a70d9551d7eef4c5485698" alt="ROC curves showing all 7 models on FF++ C23 test set" style="width:880px; height:660px; object-fit:contain; border-radius:12px;">
+<div>
+<div class="card" style="margin-bottom:24px; background:rgba(34,197,94,0.08); border-color:rgba(34,197,94,0.2);">
+<h3 style="color:#22C55E;">Top cluster (AUC > 0.97)</h3>
+<p>Full, Spatial, No FAM — all near the top-left corner. Practically indistinguishable at this scale.</p>
+</div>
+<div class="card" style="background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.2);">
+<h3 style="color:#EF4444;">Bottom cluster (AUC ≤ 0.62)</h3>
+<p>All frequency-only variants hug the diagonal — near random performance on C23 compression.</p>
+</div>
+<p style="font-size:26px; color:#8B9CC0; margin-top:24px;">The gap between clusters confirms that spatial features are the dominant signal for C23 forgery detection.</p>
+</div>
+</div>
+<p class="footer">Predictions generated from saved checkpoints · sklearn ROC curves</p>
+<aside>Point out the two distinct clusters. The main models are all excellent. The frequency-only models show that wavelet features alone can't do the job at C23 quality.</aside>
+</section>

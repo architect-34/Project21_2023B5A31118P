@@ -1,0 +1,45 @@
+<section id="conclusion" style="background:#0F1729; padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#E8ECF4;">Conclusion</h2>
+<div style="display:flex; gap:48px; margin-top:40px;">
+<div style="flex:1;">
+<h3 style="font-size:36px; color:#22C55E; margin-bottom:24px;">Achievements</h3>
+<div class="point" style="margin-bottom:20px;">
+<p style="font-size:26px; line-height:1.5;"><b style="color:#22C55E;">✓</b> Reproduced FGSF-Net faithfully — AUC = 0.9788 matches the paper</p>
+</div>
+<div class="point" style="margin-bottom:20px;">
+<p style="font-size:26px; line-height:1.5;"><b style="color:#22C55E;">✓</b> 7-configuration ablation: Full > No FAM > Spatial ≫ Freq only</p>
+</div>
+<div class="point" style="margin-bottom:20px;">
+<p style="font-size:26px; line-height:1.5;"><b style="color:#22C55E;">✓</b> Diagnosed and fixed symmetry loss collapse (undocumented)</p>
+</div>
+<div class="point" style="margin-bottom:20px;">
+<p style="font-size:26px; line-height:1.5;"><b style="color:#22C55E;">✓</b> All within budget: 529.9 / 600 GPU-minutes (88.3%)</p>
+</div>
+<div class="point">
+<p style="font-size:26px; line-height:1.5;"><b style="color:#22C55E;">✓</b> Visualized all intermediate DIP outputs</p>
+</div>
+</div>
+<div style="flex:1;">
+<h3 style="font-size:36px; color:#F59E0B; margin-bottom:24px;">Future Work</h3>
+<div class="card" style="margin-bottom:16px; background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.2);">
+<h3 style="color:#F59E0B; font-size:28px;">Mask supervision</h3>
+<p style="font-size:24px;">Ground-truth forgery masks would sharpen FAM saliency</p>
+</div>
+<div class="card" style="margin-bottom:16px;">
+<h3 style="font-size:28px;">C40 evaluation</h3>
+<p style="font-size:24px;">Heavier compression may increase the value of frequency features</p>
+</div>
+<div class="card" style="margin-bottom:16px;">
+<h3 style="font-size:28px;">Cross-dataset</h3>
+<p style="font-size:24px;">Celeb-DF, DFDC, WildDeepfake for generalization</p>
+</div>
+<div class="card">
+<h3 style="font-size:28px;">Multi-seed</h3>
+<p style="font-size:24px;">3–5 seeds for training variance estimates</p>
+</div>
+</div>
+</div>
+<p style="font-size:32px; color:#3B82F6; text-align:center; margin-top:32px; font-family:'Space Grotesk', Arial, sans-serif; font-weight:600;">Thank you! Questions?</p>
+<p class="footer">Avi Dubey · 2023B5A31118P · Project 21 · EEE F435</p>
+<aside>Summarize the five achievements. Mention the key takeaway: spatial features dominate at C23, but the full fusion model is best. Open for questions.</aside>
+</section>

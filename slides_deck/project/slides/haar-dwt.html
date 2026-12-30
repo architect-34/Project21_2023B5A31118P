@@ -1,0 +1,28 @@
+<section id="haar-dwt" style="background:#0F1729; padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#E8ECF4;">Haar Wavelet Decomposition</h2>
+<div class="two-col" style="margin-top:40px;">
+<div>
+<p style="font-size:28px; color:#E8ECF4; line-height:1.6; margin-bottom:24px;">2D Haar DWT splits an image into <b style="color:#3B82F6;">approximation</b> and <b style="color:#F59E0B;">detail</b> subbands using fixed 2×2 filters:</p>
+<div class="equation">LL = (L ⊗ L) ∗ I</div>
+<div style="display:flex; gap:16px; margin-top:16px;">
+<div class="equation" style="flex:1; font-size:28px;">LH — horizontal</div>
+<div class="equation" style="flex:1; font-size:28px;">HL — vertical</div>
+<div class="equation" style="flex:1; font-size:28px;">HH — diagonal</div>
+</div>
+<p style="font-size:26px; color:#8B9CC0; margin-top:24px;">Level 1: 224→112 px · Level 2: 112→56 px</p>
+<p style="font-size:26px; color:#8B9CC0; margin-top:12px;">Implemented as <b style="color:#22C55E;">non-learnable</b> grouped convolutions with stride 2.</p>
+</div>
+<div>
+<div class="card" style="background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.2);">
+<h3 style="color:#F59E0B;">Why wavelets for forgery?</h3>
+<p style="line-height:1.6;">GAN generators and blending operations leave characteristic spectral signatures in high-frequency subbands. JPEG compression creates different artifacts in real vs. forged regions.</p>
+</div>
+<div class="card" style="margin-top:24px;">
+<h3>7 subbands used</h3>
+<p style="line-height:1.6;">Stage 1: LH₁, HL₁, HH₁ (edge detail)<br>Stage 2: LH₂, HL₂, HH₂ + LL₂ (coarse)<br>All concatenated → frequency CNN</p>
+</div>
+</div>
+</div>
+<p class="footer">Fixed Haar filters — zero learnable parameters in the DWT layer</p>
+<aside>Explain the Haar wavelet transform at a high level. Show that it separates low and high frequency components. Mention the filters are fixed, not learned.</aside>
+</section>

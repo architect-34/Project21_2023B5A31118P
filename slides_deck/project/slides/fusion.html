@@ -1,0 +1,28 @@
+<section id="fusion" style="background:#1A2744; padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#E8ECF4;">Guided Cross-Attention Fusion</h2>
+<div style="margin-top:40px;">
+<div style="display:flex; gap:32px; margin-bottom:40px;">
+<div class="card" style="flex:1;">
+<h3>Saliency Gating</h3>
+<p style="line-height:1.6;">FAM saliency map M gates the branches:<br><b style="color:#3B82F6;">f′ₛ = M ⊙ fₛ</b> (spatial → forged regions)<br><b style="color:#F59E0B;">f′f = (1−M) ⊙ ff</b> (frequency → authentic regions)</p>
+</div>
+<div class="card" style="flex:1;">
+<h3>Bidirectional Attention</h3>
+<p style="line-height:1.6;">Strip convolutions (k = 7, 11, 21) generate Q, K, V.<br><b style="color:#3B82F6;">S→F:</b> spatial queries frequency<br><b style="color:#F59E0B;">F→S:</b> frequency queries spatial</p>
+</div>
+<div class="card" style="flex:1;">
+<h3>Output</h3>
+<p style="line-height:1.6;">SE block recalibrates channels. Spatial gate selects features. GAP + linear classifier → Real/Fake logits.</p>
+</div>
+</div>
+<div style="display:flex; gap:24px;">
+<div class="equation" style="flex:2;">L = L_CE + λ_sym · ‖E(x) − flip(E(flip(x)))‖₁</div>
+<div class="card" style="flex:1; background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.2);">
+<h3 style="color:#EF4444;">Critical: λ_sym = 0.1</h3>
+<p>Without this weight, the symmetry loss causes feature collapse (AUC → 0.5). Not stated in the paper.</p>
+</div>
+</div>
+</div>
+<p class="footer">Symmetry loss enforces flip-equivariance on the spatial encoder</p>
+<aside>Explain how the saliency map directs attention. The key point is the symmetry loss weight — mention this was a major debugging finding.</aside>
+</section>

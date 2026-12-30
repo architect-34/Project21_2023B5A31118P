@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering
+\caption{Ablation study on FaceForensics++ C23. AUC with bootstrap 95\% CI.}
+\label{tab:ablation}
+\begin{tabular}{lccccc}
+\toprule
+Configuration & AUC & ACC & F1 & G-Mean & 95\% CI \\
+\midrule
+Full model (spatial + freq + FAM) & 0.9788 & 0.9301 & 0.9551 & 0.9278 & [0.9749, 0.9829] \\
+Spatial branch only & 0.9721 & 0.9320 & 0.9565 & 0.9261 & [0.9674, 0.9770] \\
+Spatial + Freq (no FAM) & 0.9763 & 0.9296 & 0.9547 & 0.9295 & [0.9714, 0.9816] \\
+Frequency only (H+L) & 0.6189 & 0.6291 & 0.7403 & 0.5747 & [0.6000, 0.6390] \\
+Frequency only (H) & 0.6167 & 0.5829 & 0.6927 & 0.5739 & [0.5979, 0.6367] \\
+Frequency only (L) & 0.5586 & 0.6506 & 0.7683 & 0.5066 & [0.5448, 0.5731] \\
+Frequency only (S1-H) & 0.6120 & 0.5361 & 0.6371 & 0.5712 & [0.5936, 0.6313] \\
+\bottomrule
+\end{tabular}
+\end{table}

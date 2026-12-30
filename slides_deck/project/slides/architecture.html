@@ -1,0 +1,33 @@
+<section id="architecture" style="background:#1A2744; padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#E8ECF4;">FGSF-Net Architecture</h2>
+<div class="steps" style="margin-top:48px;">
+<div class="step">
+<h3><x-icon name="Globe"></x-icon> Spatial Branch</h3>
+<p>Swin-T (pretrained) extracts 384-ch features at 14×14. Local module with 3×3 conv + SPP (kernels 5, 9, 13).</p>
+</div>
+<div class="step" style="border-left-color:#F59E0B;">
+<h3 style="color:#F59E0B;"><x-icon name="Activity"></x-icon> Frequency Branch</h3>
+<p>2-level Haar DWT decomposes input into 7 subbands. Lightweight CNN maps wavelet features to 384-ch at 14×14.</p>
+</div>
+<div class="step" style="border-left-color:#EF4444;">
+<h3 style="color:#EF4444;"><x-icon name="Search"></x-icon> FAM</h3>
+<p>ResNet-50 + FPN decoder produces a saliency map M ∈ [0,1] at 56×56. Highlights forged regions.</p>
+</div>
+<div class="step" style="border-left-color:#22C55E;">
+<h3 style="color:#22C55E;"><x-icon name="Link"></x-icon> Guided Fusion</h3>
+<p>M gates both branches. Bidirectional cross-attention with strip convolutions. SE block + spatial gating → classifier.</p>
+</div>
+</div>
+<div style="display:flex; justify-content:center; margin-top:48px; gap:16px; align-items:center;">
+<p class="tag tag-blue">Input 224×224</p>
+<p style="font-size:32px; color:#8B9CC0;">→</p>
+<p class="tag" style="background:rgba(59,130,246,0.15); color:#3B82F6;">Spatial + Frequency</p>
+<p style="font-size:32px; color:#8B9CC0;">→</p>
+<p class="tag" style="background:rgba(239,68,68,0.15); color:#EF4444;">FAM Saliency</p>
+<p style="font-size:32px; color:#8B9CC0;">→</p>
+<p class="tag tag-green">Cross-Attention</p>
+<p style="font-size:32px; color:#8B9CC0;">→</p>
+<p class="tag" style="background:rgba(245,158,11,0.15); color:#F59E0B;">Real / Fake</p>
+</div>
+<aside>Walk through each branch. Emphasize that the spatial branch uses a pretrained Swin Transformer, the frequency branch uses fixed Haar wavelets, and the FAM guides where to look.</aside>
+</section>

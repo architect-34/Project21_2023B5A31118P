@@ -1,0 +1,29 @@
+<section id="sym-collapse" style="background:linear-gradient(135deg, #1A0F0F 0%, #2D1A1A 50%, #1A0F0F 100%); padding:128px;" data-transition="fade">
+<h2 style="font-size:56px; color:#EF4444;">Key Finding: Symmetry Loss Collapse</h2>
+<p style="font-size:28px; color:#E8ECF4; margin-top:24px; line-height:1.5;">During initial experiments, <b style="color:#EF4444;">all runs collapsed to AUC ≈ 0.5</b> after epoch 1. Three causes identified:</p>
+<div class="steps" style="margin-top:32px;">
+<div class="step" style="border-left-color:#EF4444;">
+<h3 style="color:#EF4444;">1. Unweighted symmetry loss</h3>
+<p style="line-height:1.6;">L_sym ≈ 0.7 matched L_CE ≈ 0.7 in magnitude. The network minimized total loss by outputting constant features (AUC = 0.5).</p>
+<p style="color:#22C55E; margin-top:8px; font-size:24px;"><b>Fix: λ_sym = 0.1</b></p>
+</div>
+<div class="step" style="border-left-color:#F59E0B;">
+<h3 style="color:#F59E0B;">2. Uniform learning rate</h3>
+<p style="line-height:1.6;">LR = 10⁻³ for pretrained backbones caused catastrophic forgetting of ImageNet features.</p>
+<p style="color:#22C55E; margin-top:8px; font-size:24px;"><b>Fix: 10⁻⁵ for backbones</b></p>
+</div>
+<div class="step" style="border-left-color:#3B82F6;">
+<h3 style="color:#3B82F6;">3. Timing loop bug</h3>
+<p style="line-height:1.6;">200-iteration warm-up loop modified model weights without restoring them.</p>
+<p style="color:#22C55E; margin-top:8px; font-size:24px;"><b>Fix: Save/restore state</b></p>
+</div>
+</div>
+<div style="display:flex; gap:32px; margin-top:32px; align-items:center;">
+<div class="metric" style="background:rgba(239,68,68,0.15);">
+<p class="value" style="color:#EF4444;">277.7</p>
+<p class="label">GPU-minutes lost to collapse</p>
+</div>
+<p style="font-size:28px; color:#E8ECF4; flex:1; line-height:1.5;">The symmetry loss weighting is an <b style="color:#F59E0B;">undocumented implementation detail</b> in the original paper. This finding is our key reproducibility contribution.</p>
+</div>
+<aside>This is your strongest slide. Walk through the collapse story dramatically. The symmetry loss fix is your original contribution — it's not in the paper.</aside>
+</section>

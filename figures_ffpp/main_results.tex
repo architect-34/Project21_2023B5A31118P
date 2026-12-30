@@ -1,0 +1,14 @@
+\begin{table}[htbp]
+\centering
+\caption{Main results on FaceForensics++ C23 test set (Youden threshold from val).}
+\label{tab:main_results}
+\begin{tabular}{lcccccc}
+\toprule
+Model & AUC & ACC & F1 & G-Mean & Vid-AUC & 95\% CI \\
+\midrule
+FGSF-Net (Full) & 0.9788 & 0.9301 & 0.9551 & 0.9278 & 0.9881 & [0.9749, 0.9829] \\
+Spatial only (Swin-T) & 0.9721 & 0.9320 & 0.9565 & 0.9261 & 0.9881 & [0.9674, 0.9770] \\
+Spatial + Freq (no FAM) & 0.9763 & 0.9296 & 0.9547 & 0.9295 & 0.9952 & [0.9714, 0.9816] \\
+\bottomrule
+\end{tabular}
+\end{table}

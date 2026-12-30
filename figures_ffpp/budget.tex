@@ -1,0 +1,27 @@
+\begin{table}[htbp]
+\centering
+\caption{GPU time budget (NVIDIA RTX 5050 Laptop, 8\,GB VRAM).}
+\label{tab:budget}
+\begin{tabular}{lrr}
+\toprule
+Run & Minutes & Cumulative \\
+\midrule
+run0\_smoke & 4.2 & 4.2 \\
+run1\_full\_interrupted & 87.0 & 91.2 \\
+run1\_full\_resume\_crash & 23.0 & 114.2 \\
+run1\_full & 44.5 & 158.7 \\
+run2\_improved & 71.4 & 230.1 \\
+run3\_spatial & 47.6 & 277.7 \\
+run1v3\_full & 105.3 & 383.0 \\
+run3v2\_spatial & 56.7 & 439.7 \\
+run4v2\_nofam & 54.2 & 493.9 \\
+run5\_freq\_highlw & 8.2 & 502.1 \\
+run6\_freq\_high & 8.2 & 510.3 \\
+run7\_freq\_low & 8.3 & 518.6 \\
+run8\_freq\_s1high & 8.0 & 526.6 \\
+roc\_saliency & 3.3 & 529.9 \\
+\midrule
+\textbf{Total budget} & \multicolumn{2}{c}{\textbf{600 min}} \\
+\bottomrule
+\end{tabular}
+\end{table}
